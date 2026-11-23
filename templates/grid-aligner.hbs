@@ -1,0 +1,70 @@
+<div class="nga-layout">
+  <div class="nga-stage">
+    <canvas class="nga-canvas"></canvas>
+    <div class="nga-stage-tools">
+      <button type="button" data-action="fitView" data-tooltip="NGA.App.FitView" aria-label="{{localize "NGA.App.FitView"}}">
+        <i class="fa-solid fa-expand" inert></i>
+      </button>
+    </div>
+    <p class="nga-status" role="status"></p>
+  </div>
+
+  <aside class="nga-sidebar">
+    <div class="nga-scroll">
+      <fieldset>
+        <legend>{{localize "NGA.App.Setup"}}</legend>
+        <div class="form-group">
+          <label for="{{rootId}}-target">{{localize "NGA.App.Target"}} <span class="units">(px)</span></label>
+          <div class="form-fields">
+            <input id="{{rootId}}-target" type="number" name="target" value="{{target}}" min="{{minTarget}}" step="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <span class="label">{{localize "NGA.App.Block"}}</span>
+          <div class="form-fields nga-block">
+            <input type="number" name="cols" value="{{cols}}" min="1" step="1" aria-label="{{localize "NGA.App.Columns"}}">
+            <span aria-hidden="true">×</span>
+            <input type="number" name="rows" value="{{rows}}" min="1" step="1" aria-label="{{localize "NGA.App.Rows"}}">
+          </div>
+          <p class="hint">{{localize "NGA.App.BlockHint"}}</p>
+        </div>
+        <div class="form-group">
+          <label for="{{rootId}}-mode">{{localize "NGA.App.Mode"}}</label>
+          <div class="form-fields">
+            <select id="{{rootId}}-mode" name="mode">
+              {{selectOptions modes selected=mode localize=true}}
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{{localize "NGA.App.Result"}}</legend>
+        <dl class="nga-results">
+          <dt>{{localize "NGA.Result.Cell"}}</dt><dd data-out="cell">–</dd>
+          <dt>{{localize "NGA.Result.Kind"}}</dt><dd data-out="kind">–</dd>
+          <dt>{{localize "NGA.Result.Accuracy"}}</dt><dd data-out="accuracy">–</dd>
+          <dt>{{localize "NGA.Result.Method"}}</dt><dd data-out="method">–</dd>
+          <dt>{{localize "NGA.Result.Size"}}</dt><dd data-out="size">–</dd>
+          <dt>{{localize "NGA.Result.Squares"}}</dt><dd data-out="squares">–</dd>
+          <dt>{{localize "NGA.Result.Shift"}}</dt><dd data-out="shift">–</dd>
+        </dl>
+        <p class="nga-blocked" role="alert" hidden></p>
+      </fieldset>
+
+      <ul class="nga-help">
+        <li>{{localize "NGA.Help.Click"}}</li>
+        <li>{{localize "NGA.Help.Drag"}}</li>
+        <li>{{localize "NGA.Help.Alt"}}</li>
+        <li>{{localize "NGA.Help.Pan"}}</li>
+      </ul>
+    </div>
+
+    <div class="nga-actions">
+      <button type="button" data-action="clearCorners" disabled><i class="fa-solid fa-eraser" inert></i> {{localize "NGA.App.Clear"}}</button>
+      <button type="button" data-action="refine" disabled><i class="fa-solid fa-crosshairs" inert></i> {{localize "NGA.App.Refine"}}</button>
+      <button type="button" data-action="revertFit" disabled><i class="fa-solid fa-rotate-left" inert></i> {{localize "NGA.App.Revert"}}</button>
+      <button type="button" class="nga-apply" data-action="applyFit" disabled><i class="fa-solid fa-check" inert></i> {{localize "NGA.App.Apply"}}</button>
+    </div>
+  </aside>
+</div>

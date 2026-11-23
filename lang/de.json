@@ -1,0 +1,105 @@
+{
+  "NGA": {
+    "App": {
+      "Title": "Grid Aligner: {scene}",
+      "Open": "Grid Aligner",
+      "FitView": "Karte einpassen",
+      "Setup": "Einrichtung",
+      "Target": "Ziel-Rastergröße",
+      "Block": "Markierte Felder",
+      "Columns": "Spalten",
+      "Rows": "Zeilen",
+      "BlockHint": "Spalten × Zeilen innerhalb deiner vier Ecken. Ein größerer Block ist genauer.",
+      "Mode": "Korrektur",
+      "Result": "Ergebnis",
+      "Clear": "Leeren",
+      "Refine": "Verfeinern",
+      "Revert": "Zurücksetzen",
+      "Apply": "Auf Szene anwenden"
+    },
+    "Mode": {
+      "Auto": "Automatisch",
+      "Scene": "Nur Szeneneinstellungen",
+      "Straighten": "Bild begradigen"
+    },
+    "Method": {
+      "scene": "Szeneneinstellungen",
+      "straighten": "Begradigte Kopie"
+    },
+    "Kind": {
+      "scale": "Gerade",
+      "rotated": "Gedreht",
+      "sheared": "Geschert",
+      "perspective": "Perspektive"
+    },
+    "Result": {
+      "Cell": "Feldgröße",
+      "Kind": "Raster",
+      "Accuracy": "Passung",
+      "Measured": "{count} Linien, {error} px",
+      "ClicksOnly": "Nur aus Klicks",
+      "Method": "Korrektur",
+      "Size": "Szenengröße",
+      "Squares": "Felder",
+      "Shift": "Rasterversatz"
+    },
+    "Status": {
+      "Loading": "Karte wird geladen…",
+      "Mark": "Klicke noch {count} Ecke(n) eines Feldblocks an.",
+      "Refining": "Rasterlinien werden gemessen…",
+      "Ready": "Prüfe das pinke Raster auf der Karte und wende es dann an.",
+      "ClicksOnly": "Die Rasterlinien konnten nicht gemessen werden. Deine Klicks werden verwendet, setze sie also sorgfältig.",
+      "BadCorners": "Diese Ecken ergeben keinen brauchbaren Block.",
+      "NoImage": "Diese Szene hat kein Hintergrundbild.",
+      "LoadFailed": "Das Hintergrundbild konnte nicht geladen werden.",
+      "NoPixels": "Der Bild-Host blockiert den Pixelzugriff. Setze die Ecken sorgfältig; Begradigen ist nicht verfügbar.",
+      "Applying": "Szene wird aktualisiert…",
+      "Straightening": "Bild wird begradigt…",
+      "Downloaded": "Das Bild konnte nicht hochgeladen werden und wurde stattdessen heruntergeladen. Die Szene wurde nicht geändert.",
+      "ApplyFailed": "Das Ergebnis konnte nicht angewendet werden. Details stehen in der Konsole."
+    },
+    "Blocked": {
+      "Unreadable": "Begradigen braucht Pixelzugriff, den der Host dieses Bildes blockiert.",
+      "Video": "Animierte Karten können nicht begradigt werden.",
+      "NoWebGL": "Begradigen braucht WebGL2, das in diesem Browser nicht verfügbar ist.",
+      "Content": "Diese Szene enthält platzierte Inhalte. Begradigen funktioniert nur bei leeren Szenen, weil Wände und Token dem Bild nicht folgen würden.",
+      "Layers": "Diese Szene hat weitere Ebenenbilder, einen Vordergrund oder ein Nebel-Overlay, die nicht zu einem begradigten Hintergrund passen würden.",
+      "TooLarge": "Das Bild ist für diesen Browser zu groß. Wähle eine kleinere Ziel-Rastergröße."
+    },
+    "Confirm": {
+      "MoveTitle": "Platzierte Inhalte verschieben?",
+      "MoveContent": "Diese Szene hat {count} platzierte(s) Objekt(e). Foundry verschiebt und skaliert sie mit der Szene. Fortfahren?",
+      "RevertTitle": "Rasterausrichtung zurücksetzen?",
+      "RevertContent": "Größe, Raster, Versatz und Hintergrund der Szene von vor der Ausrichtung wiederherstellen?",
+      "RevertContentWarning": "Diese Szene wurde begradigt und enthält jetzt platzierte Inhalte. Wände und Token passen nach dem Zurücksetzen nicht mehr zum Originalbild. Trotzdem zurücksetzen?"
+    },
+    "Notify": {
+      "Applied": "Raster ausgerichtet.",
+      "Reverted": "Rasterausrichtung zurückgesetzt.",
+      "NoScene": "Öffne zuerst eine Szene.",
+      "StorageFallback": "In den Ordner des Originalbilds kann nicht geschrieben werden, daher wurde das begradigte Bild im Speicherordner abgelegt."
+    },
+    "Help": {
+      "Click": "Klicke vier Ecken eines Feldblocks an, in beliebiger Reihenfolge.",
+      "Drag": "Ziehe eine Ecke, um sie anzupassen.",
+      "Alt": "Halte Alt, um eine Ecke exakt und ohne Einrasten zu setzen.",
+      "Pan": "Scrollen zoomt. Ziehen verschiebt die Karte."
+    },
+    "Settings": {
+      "DefaultGridSize": {
+        "Name": "Standard-Zielrastergröße",
+        "Hint": "Die Rastergröße in Pixeln, mit der der Grid Aligner startet."
+      },
+      "SaveLocation": {
+        "Name": "Speicherort begradigter Bilder",
+        "Hint": "Wo begradigte Bilder gespeichert werden. Neben dem Original weicht auf den Speicherordner aus, wenn der Ordner des Originals nicht beschreibbar ist, etwa Foundrys eigene Ordner, ein System- oder Modulordner oder eine andere Website.",
+        "Image": "Neben dem Originalbild",
+        "Storage": "Speicherordner"
+      },
+      "StoragePath": {
+        "Name": "Speicherordner",
+        "Hint": "Ordner für begradigte Bilder, die nicht neben dem Original gespeichert werden."
+      }
+    }
+  }
+}

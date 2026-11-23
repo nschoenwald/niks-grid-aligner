@@ -1,0 +1,43 @@
+{
+  "id": "niks-grid-aligner",
+  "title": "Nik's Grid Aligner",
+  "description": "Line up any battlemap with Foundry's grid: mark a few squares, choose a grid size, and apply. Handles fractional, stretched, rotated, sheared and perspective square grids.",
+  "url": "https://github.com/nschoenwald/niks-grid-aligner",
+  "manifest": "https://github.com/nschoenwald/niks-grid-aligner/releases/latest/download/module.json",
+  "download": "https://github.com/nschoenwald/niks-grid-aligner/releases/latest/download/module.zip",
+  "bugs": "https://github.com/nschoenwald/niks-grid-aligner/issues",
+  "changelog": "https://github.com/nschoenwald/niks-grid-aligner/blob/main/CHANGELOG.md",
+  "version": "14.0.0",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14",
+    "maximum": "14"
+  },
+  "authors": [
+    {
+      "name": "nikolai.sw"
+    }
+  ],
+  "esmodules": [
+    "scripts/module.js"
+  ],
+  "styles": [
+    "styles/module.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "de",
+      "name": "Deutsch",
+      "path": "lang/de.json"
+    }
+  ],
+  "packs": [],
+  "socket": false,
+  "protected": false,
+  "library": false
+}

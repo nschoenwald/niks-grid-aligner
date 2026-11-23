@@ -1,0 +1,105 @@
+{
+  "NGA": {
+    "App": {
+      "Title": "Grid Aligner: {scene}",
+      "Open": "Grid Aligner",
+      "FitView": "Fit map to view",
+      "Setup": "Setup",
+      "Target": "Target grid size",
+      "Block": "Marked squares",
+      "Columns": "Columns",
+      "Rows": "Rows",
+      "BlockHint": "Columns × rows inside your four corners. A larger block is more accurate.",
+      "Mode": "Fix",
+      "Result": "Result",
+      "Clear": "Clear",
+      "Refine": "Refine",
+      "Revert": "Revert",
+      "Apply": "Apply to Scene"
+    },
+    "Mode": {
+      "Auto": "Automatic",
+      "Scene": "Scene settings only",
+      "Straighten": "Straighten image"
+    },
+    "Method": {
+      "scene": "Scene settings",
+      "straighten": "Straightened copy"
+    },
+    "Kind": {
+      "scale": "Straight",
+      "rotated": "Rotated",
+      "sheared": "Sheared",
+      "perspective": "Perspective"
+    },
+    "Result": {
+      "Cell": "Square size",
+      "Kind": "Grid",
+      "Accuracy": "Fit",
+      "Measured": "{count} lines, {error} px",
+      "ClicksOnly": "From clicks only",
+      "Method": "Fix",
+      "Size": "Scene size",
+      "Squares": "Squares",
+      "Shift": "Grid offset"
+    },
+    "Status": {
+      "Loading": "Loading map…",
+      "Mark": "Click {count} more corner(s) of a block of squares.",
+      "Refining": "Measuring grid lines…",
+      "Ready": "Check the pink grid against the map, then apply.",
+      "ClicksOnly": "Couldn't measure the grid lines. Using your clicks, so place them carefully.",
+      "BadCorners": "These corners don't form a usable block.",
+      "NoImage": "This scene has no background image.",
+      "LoadFailed": "The background image could not be loaded.",
+      "NoPixels": "The image host blocks pixel access. Mark the corners carefully; straightening isn't available.",
+      "Applying": "Updating scene…",
+      "Straightening": "Straightening image…",
+      "Downloaded": "The image couldn't be uploaded, so it was downloaded instead. The scene wasn't changed.",
+      "ApplyFailed": "The result could not be applied. See the console for details."
+    },
+    "Blocked": {
+      "Unreadable": "Straightening needs pixel access, which this image's host blocks.",
+      "Video": "Animated maps can't be straightened.",
+      "NoWebGL": "Straightening needs WebGL2, which isn't available in this browser.",
+      "Content": "This scene has placed content. Straightening only works on empty scenes, because walls and tokens wouldn't follow the image.",
+      "Layers": "This scene has other level images, a foreground or a fog overlay that wouldn't match a straightened background.",
+      "TooLarge": "The image is too large for this browser. Choose a smaller target grid size."
+    },
+    "Confirm": {
+      "MoveTitle": "Move Placed Content?",
+      "MoveContent": "This scene has {count} placed object(s). Foundry will move and resize them with the scene. Continue?",
+      "RevertTitle": "Revert Grid Alignment?",
+      "RevertContent": "Restore the scene's size, grid, offset and background from before the alignment?",
+      "RevertContentWarning": "This scene was straightened and now has placed content. Walls and tokens won't line up with the original image after reverting. Revert anyway?"
+    },
+    "Notify": {
+      "Applied": "Grid aligned.",
+      "Reverted": "Grid alignment reverted.",
+      "NoScene": "Open a scene first.",
+      "StorageFallback": "The original image's folder can't be written to, so the straightened image was saved in the storage folder."
+    },
+    "Help": {
+      "Click": "Click four corners of a block of squares, in any order.",
+      "Drag": "Drag a corner to adjust it.",
+      "Alt": "Hold Alt to place a corner exactly, without snapping.",
+      "Pan": "Scroll to zoom. Drag the map to pan."
+    },
+    "Settings": {
+      "DefaultGridSize": {
+        "Name": "Default Target Grid Size",
+        "Hint": "The grid size the Grid Aligner starts with, in pixels."
+      },
+      "SaveLocation": {
+        "Name": "Straightened Image Location",
+        "Hint": "Where straightened images are saved. Next to the original falls back to the storage folder when the original is in a folder that can't be written to, such as Foundry's own folders, a system or module folder, or another website.",
+        "Image": "Next to the original image",
+        "Storage": "Storage folder"
+      },
+      "StoragePath": {
+        "Name": "Storage Folder",
+        "Hint": "Folder for straightened images that aren't saved next to the original."
+      }
+    }
+  }
+}

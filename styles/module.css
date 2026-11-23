@@ -1,0 +1,172 @@
+.niks-grid-aligner {
+  --nga-stage-bg: #17171b;
+  --nga-border: var(--color-border, rgba(128, 128, 128, 0.45));
+  --nga-muted: var(--color-text-secondary, #8a8a8a);
+  --nga-warning: var(--color-level-warning, #c98a00);
+  --nga-error: var(--color-level-error, #c8372f);
+  --nga-status-bg: rgba(12, 12, 16, 0.86);
+  --nga-status-text: #f2f2f2;
+}
+
+.niks-grid-aligner .nga-content {
+  padding: 0;
+  overflow: hidden;
+}
+
+.niks-grid-aligner .nga-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.niks-grid-aligner .nga-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--nga-stage-bg);
+}
+
+.niks-grid-aligner .nga-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.niks-grid-aligner .nga-stage-tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.niks-grid-aligner .nga-stage-tools button {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: var(--nga-status-text);
+  background: var(--nga-status-bg);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.niks-grid-aligner .nga-status {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  color: var(--nga-status-text);
+  background: var(--nga-status-bg);
+  font-size: var(--font-size-13, 13px);
+  text-align: center;
+  pointer-events: none;
+}
+
+.niks-grid-aligner .nga-status[data-level="warning"] {
+  box-shadow: inset 3px 0 0 var(--nga-warning);
+}
+
+.niks-grid-aligner .nga-status[data-level="error"] {
+  box-shadow: inset 3px 0 0 var(--nga-error);
+}
+
+.niks-grid-aligner .nga-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--nga-border);
+}
+
+.niks-grid-aligner .nga-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.niks-grid-aligner fieldset {
+  margin: 0 0 12px;
+}
+
+.niks-grid-aligner .nga-sidebar .form-group {
+  flex-wrap: wrap;
+}
+
+.niks-grid-aligner .nga-sidebar .form-fields.nga-block {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.niks-grid-aligner .nga-sidebar .nga-block input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.niks-grid-aligner .nga-results {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: var(--font-size-13, 13px);
+}
+
+.niks-grid-aligner .nga-results dt {
+  color: var(--nga-muted);
+  font-weight: normal;
+}
+
+.niks-grid-aligner .nga-results dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.niks-grid-aligner .nga-blocked {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-left: 3px solid var(--nga-warning);
+  font-size: var(--font-size-12, 12px);
+}
+
+.niks-grid-aligner .nga-blocked[hidden] {
+  display: none;
+}
+
+.niks-grid-aligner .nga-help {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--nga-muted);
+  font-size: var(--font-size-12, 12px);
+}
+
+.niks-grid-aligner .nga-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--nga-border);
+}
+
+.niks-grid-aligner .nga-actions button {
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: var(--font-size-12, 12px);
+  white-space: nowrap;
+}
+
+.niks-grid-aligner .nga-actions .nga-apply {
+  grid-column: 1 / -1;
+  font-size: var(--font-size-14, 14px);
+}
