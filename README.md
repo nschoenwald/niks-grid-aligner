@@ -3,6 +3,8 @@
 [![Foundry VTT](https://img.shields.io/badge/Foundry%20VTT-V14-orange.svg)](https://foundryvtt.com)
 [![Systems](https://img.shields.io/badge/Systems-Any-blue.svg)](https://foundryvtt.com/packages/systems)
 [![Latest Release](https://img.shields.io/github/v/release/nschoenwald/niks-grid-aligner?color=purple)](https://github.com/nschoenwald/niks-grid-aligner/releases/latest)
+[![Latest Downloads](https://img.shields.io/github/downloads/nschoenwald/niks-grid-aligner/latest/module.zip?label=latest%20downloads)](https://github.com/nschoenwald/niks-grid-aligner/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/nschoenwald/niks-grid-aligner/module.zip?label=total%20downloads)](https://github.com/nschoenwald/niks-grid-aligner/releases)
 
 Line up any battlemap with Foundry's grid: mark a few squares, choose a grid size, and apply. Works with **any game system** in **Foundry VTT v14**.
 
