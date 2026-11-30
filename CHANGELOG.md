@@ -2,6 +2,10 @@
 
 All notable changes to Nik's Grid Aligner are documented in this file.
 
+## [14.0.1] - 2026-11-30
+### Changed
+- **Foundry 14.371**: Verified with Foundry 14.371. Nothing else changes.
+
 ## [14.0.0] - 2026-11-23
 ### Added
 - **Grid Aligner**: Line up any battlemap with Foundry's grid. Click four corners of a block of squares, enter its size and your target grid size (100 by default), check the live preview, and apply.

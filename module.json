@@ -7,10 +7,10 @@
   "download": "https://github.com/nschoenwald/niks-grid-aligner/releases/latest/download/module.zip",
   "bugs": "https://github.com/nschoenwald/niks-grid-aligner/issues",
   "changelog": "https://github.com/nschoenwald/niks-grid-aligner/blob/main/CHANGELOG.md",
-  "version": "14.0.0",
+  "version": "14.0.1",
   "compatibility": {
     "minimum": "14",
-    "verified": "14",
+    "verified": "14.371",
     "maximum": "14"
   },
   "authors": [
