@@ -10,6 +10,16 @@ Line up any battlemap with Foundry's grid: mark a few squares, choose a grid siz
 
 ---
 
+## 📦 Installation
+
+This module isn't in Foundry's package browser. To install it, open **Add-on Modules** on Foundry's setup screen, click **Install Module**, paste this URL into **Manifest URL** and click **Install**:
+
+```
+https://github.com/nschoenwald/niks-grid-aligner/releases/latest/download/module.json
+```
+
+---
+
 ## ✨ Features
 
 - **Where to find it** (GM only): right-click a scene in the Scenes sidebar and choose **Grid Aligner**, or use the button next to the grid type on the **Grid** tab of Scene Configuration. It never opens on its own.
