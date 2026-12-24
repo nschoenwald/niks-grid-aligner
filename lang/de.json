@@ -9,18 +9,32 @@
       "Block": "Markierte Felder",
       "Columns": "Spalten",
       "Rows": "Zeilen",
-      "BlockHint": "Spalten × Zeilen innerhalb deiner vier Ecken. Ein größerer Block ist genauer.",
+      "BlockHint": "Spalten × Zeilen innerhalb deiner vier Ecken. Bei einem klaren Raster werden sie automatisch gezählt. Ein größerer Block ist genauer.",
       "Mode": "Korrektur",
       "Result": "Ergebnis",
       "Clear": "Leeren",
       "Refine": "Verfeinern",
       "Revert": "Zurücksetzen",
-      "Apply": "Auf Szene anwenden"
+      "Apply": "Auf Szene anwenden",
+      "MapView": "Kartenansicht",
+      "Undo": "Letzte Eckenänderung rückgängig machen",
+      "Level": "Ebene",
+      "Scope": "Anwenden auf",
+      "ScopeHint": "„Ganze Szene“ ändert Größe und Raster der Szene. „Nur diese Ebene“ passt das Bild der Ebene an das vorhandene Raster der Szene an.",
+      "ApplyLevel": "Auf Ebene anwenden",
+      "Preview": "Vorschauraster",
+      "PreviewColor": "Farbe",
+      "PreviewOpacity": "Deckkraft",
+      "PreviewReset": "Farbe und Deckkraft zurücksetzen"
     },
     "Mode": {
       "Auto": "Automatisch",
       "Scene": "Nur Szeneneinstellungen",
       "Straighten": "Bild begradigen"
+    },
+    "Scope": {
+      "Scene": "Ganze Szene",
+      "Level": "Nur diese Ebene"
     },
     "Method": {
       "scene": "Szeneneinstellungen",
@@ -41,13 +55,15 @@
       "Method": "Korrektur",
       "Size": "Szenengröße",
       "Squares": "Felder",
-      "Shift": "Rasterversatz"
+      "Shift": "Rasterversatz",
+      "ImageSize": "Bildgröße",
+      "ImagePosition": "Bildposition"
     },
     "Status": {
       "Loading": "Karte wird geladen…",
       "Mark": "Klicke noch {count} Ecke(n) eines Feldblocks an.",
       "Refining": "Rasterlinien werden gemessen…",
-      "Ready": "Prüfe das pinke Raster auf der Karte und wende es dann an.",
+      "Ready": "Prüfe das Vorschauraster auf der Karte und wende es dann an.",
       "ClicksOnly": "Die Rasterlinien konnten nicht gemessen werden. Deine Klicks werden verwendet, setze sie also sorgfältig.",
       "BadCorners": "Diese Ecken ergeben keinen brauchbaren Block.",
       "NoImage": "Diese Szene hat kein Hintergrundbild.",
@@ -56,22 +72,34 @@
       "Applying": "Szene wird aktualisiert…",
       "Straightening": "Bild wird begradigt…",
       "Downloaded": "Das Bild konnte nicht hochgeladen werden und wurde stattdessen heruntergeladen. Die Szene wurde nicht geändert.",
-      "ApplyFailed": "Das Ergebnis konnte nicht angewendet werden. Details stehen in der Konsole."
+      "ApplyFailed": "Das Ergebnis konnte nicht angewendet werden. Details stehen in der Konsole.",
+      "Counted": "{cols} × {rows} Felder gefunden. Prüfe das Vorschauraster auf der Karte und wende es dann an.",
+      "NotCounted": "Die Felder konnten nicht gezählt werden, daher wird {cols} × {rows} angenommen. Gib die richtige Anzahl ein und prüfe dann das Vorschauraster.",
+      "CountDiffers": "Du hast {cols} × {rows} Felder eingegeben, die Karte sieht aber nach {foundCols} × {foundRows} aus. Prüfe das Vorschauraster genau."
     },
     "Blocked": {
       "Unreadable": "Begradigen braucht Pixelzugriff, den der Host dieses Bildes blockiert.",
       "Video": "Animierte Karten können nicht begradigt werden.",
       "NoWebGL": "Begradigen braucht WebGL2, das in diesem Browser nicht verfügbar ist.",
-      "Content": "Diese Szene enthält platzierte Inhalte. Begradigen funktioniert nur bei leeren Szenen, weil Wände und Token dem Bild nicht folgen würden.",
-      "Layers": "Diese Szene hat weitere Ebenenbilder, einen Vordergrund oder ein Nebel-Overlay, die nicht zu einem begradigten Hintergrund passen würden.",
-      "TooLarge": "Das Bild ist für diesen Browser zu groß. Wähle eine kleinere Ziel-Rastergröße."
+      "OldCopy": "Dieses Bild wurde mit einer älteren Version des Moduls begradigt, deshalb können platzierte Inhalte nicht folgen. Setze die Ausrichtung zuerst zurück oder entferne die platzierten Inhalte.",
+      "Layers": "Diese Ebene hat einen Vordergrund oder ein Nebel-Overlay, die nicht zu einem begradigten Hintergrund passen würden.",
+      "TooLarge": "Das begradigte Bild wäre für diesen Browser zu groß. Wähle eine kleinere Ziel-Rastergröße.",
+      "SourceTooLarge": "Dieses Kartenbild ist zu groß, um in diesem Browser begradigt zu werden. Verwende eine kleinere Version des Bildes.",
+      "Perspective": "Dieses Raster kann nicht die ganze Karte abdecken. Prüfe die vier Ecken und die Anzahl der markierten Felder.",
+      "Straightened": "Diese Ebene zeigt eine begradigte Kopie und hat jetzt einen Vordergrund oder ein Nebel-Overlay, die nicht zum Originalbild passen würden. Szeneneinstellungen können nur beim Original korrigiert werden.",
+      "Replaced": "Der Hintergrund der Szene wurde inzwischen ersetzt, daher wurde nichts geändert."
     },
     "Confirm": {
-      "MoveTitle": "Platzierte Inhalte verschieben?",
-      "MoveContent": "Diese Szene hat {count} platzierte(s) Objekt(e). Foundry verschiebt und skaliert sie mit der Szene. Fortfahren?",
+      "ApplyTitle": "Rasterausrichtung anwenden?",
+      "MoveContent": "Diese Szene hat {count} platzierte(s) Objekt(e). Sie werden mit der Karte verschoben.",
+      "LevelContent": "{count} platzierte(s) Objekt(e) gehören nur zu dieser Ebene. Sie werden mit ihrem Bild verschoben.",
+      "Skewed": "Kacheln, einfache Zeichnungen und Text können nicht verzerrt werden, prüfe sie also danach.",
+      "OtherLevels": "{count} weitere Ebene(n) haben ein anderes Bild, das nur mit der Szene gestreckt wird. Prüfe danach ihr Raster und richte sie bei Bedarf mit „Nur diese Ebene“ aus.",
+      "Continue": "Fortfahren?",
       "RevertTitle": "Rasterausrichtung zurücksetzen?",
       "RevertContent": "Größe, Raster, Versatz und Hintergrund der Szene von vor der Ausrichtung wiederherstellen?",
-      "RevertContentWarning": "Diese Szene wurde begradigt und enthält jetzt platzierte Inhalte. Wände und Token passen nach dem Zurücksetzen nicht mehr zum Originalbild. Trotzdem zurücksetzen?"
+      "RevertLevel": "Hintergrund dieser Ebene und seine Position von vor der Ausrichtung wiederherstellen?",
+      "RevertContentWarning": "Diese Szene enthält platzierte Inhalte, die dem Hintergrund nicht folgen können. Wände und Token passen nach dem Zurücksetzen nicht mehr dazu. Trotzdem zurücksetzen?"
     },
     "Notify": {
       "Applied": "Raster ausgerichtet.",
@@ -83,7 +111,8 @@
       "Click": "Klicke vier Ecken eines Feldblocks an, in beliebiger Reihenfolge.",
       "Drag": "Ziehe eine Ecke, um sie anzupassen.",
       "Alt": "Halte Alt, um eine Ecke exakt und ohne Einrasten zu setzen.",
-      "Pan": "Scrollen zoomt. Ziehen verschiebt die Karte."
+      "Pan": "Scrollen zoomt. Ziehen verschiebt die Karte.",
+      "Keys": "Pfeiltasten verschieben die letzte Ecke um 1 px, mit Umschalt um 10 px. Strg+Z macht rückgängig."
     },
     "Settings": {
       "DefaultGridSize": {

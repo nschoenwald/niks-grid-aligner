@@ -10,8 +10,24 @@ export const REFINED_TOLERANCE = 0.02;
 /** The same limit for a fit from clicks alone, which are far less exact. */
 export const CLICK_TOLERANCE = 0.2;
 
-/** A refined fit whose lines miss their measured positions by more than this (pixels) is not trusted. */
-const MAX_FIT_RMS = 1.2;
+/** How far a measured line may be from the fitted grid, in pixels. Large squares allow a little more. */
+const MAX_LINE_ERROR = 1.5;
+
+/** Share of the lines measured in the marked block that have to agree with the grid for it to be trusted. */
+const MIN_INLIER_SHARE = 0.5;
+
+/**
+ * What a fit needs to be trusted: the share of the block's line segments that agree with it, and how many standard
+ * deviations that is above chance. Set on 65 published battlemaps with known grids, where most wrong fits stay below
+ * 0.2 and 2, and most right ones are above 0.3 and 10.
+ */
+const MIN_EVIDENCE = { share: 0.2, excess: 6 };
+
+/** Most line segments measured in one pass. Larger grids are sampled evenly, which is just as exact and much faster. */
+const MAX_EDGES = 4000;
+
+/** Most columns or rows a grid can have on one image. More than this comes from corners that make no sense. */
+const MAX_LINES = 4096;
 
 /**
  * @typedef {object} Observation  A measured point on a grid line.
@@ -123,12 +139,27 @@ export function orderCorners(points) {
 }
 
 /**
+ * @param {{x: number, y: number}[]} corners  Clockwise on screen
+ * @returns {boolean}  False when a corner lies inside the others, or (nearly) on a line with its neighbours
+ */
+function isConvex(corners) {
+  return corners.every((b, i) => {
+    const a = corners[(i + 3) % 4];
+    const c = corners[(i + 1) % 4];
+    const cross = ((b.x - a.x) * (c.y - b.y)) - ((b.y - a.y) * (c.x - b.x));
+    const lengths = Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y);
+    return cross > (lengths * 0.02);
+  });
+}
+
+/**
  * @param {{x: number, y: number}[]} corners  Top-left, top-right, bottom-right, bottom-left, in image pixels
  * @param {number} cols                       Columns in the marked block
  * @param {number} rows                       Rows in the marked block
- * @returns {number[]|null}
+ * @returns {number[]|null}                   Null when the corners aren't a proper four-sided block
  */
 export function homographyFromCorners(corners, cols, rows) {
+  if ( !isConvex(corners) ) return null;
   const grid = [[0, 0], [cols, 0], [cols, rows], [0, rows]];
   const A = [];
   const b = [];
@@ -238,15 +269,23 @@ function normalizedWindow(values, start, length) {
  * @returns {{index: number, whole: number, score: number}|null}  `index` is the sub-sample start of the best match.
  */
 function matchTemplate(profile, template) {
-  const scores = new Float64Array(profile.length - template.length + 1);
+  const length = template.length;
+  const scores = new Float64Array(profile.length - length + 1);
   let best = -1;
   for ( let k = 0; k < scores.length; k++ ) {
-    const w = normalizedWindow(profile, k, template.length);
-    if ( !w ) continue;
+    let sum = 0;
+    let squares = 0;
     let score = 0;
-    for ( let i = 0; i < w.length; i++ ) score += w[i] * template[i];
-    scores[k] = score;
-    if ( (best < 0) || (score > scores[best]) ) best = k;
+    for ( let i = 0; i < length; i++ ) {
+      const v = profile[k + i];
+      sum += v;
+      squares += v * v;
+      score += v * template[i]; // The template's mean is zero, so the window's mean drops out
+    }
+    const norm = squares - ((sum * sum) / length);
+    if ( norm < 1e-6 ) continue;
+    scores[k] = score / Math.sqrt(norm);
+    if ( (best < 0) || (scores[k] > scores[best]) ) best = k;
   }
   if ( best < 0 ) return null;
   let offset = 0;
@@ -295,7 +334,8 @@ function templateCentre(template, band) {
  * @param {{c0: number, c1: number, r0: number, r1: number}} range  Grid range to measure
  * @param {number} radius                                           Search distance in pixels
  * @param {{template: Float64Array, strength: number}} [learned]    Line shape from an earlier pass
- * @returns {{observations: Observation[], learned: {template: Float64Array, strength: number}|null}}
+ * @returns {{observations: Observation[], learned: {template: Float64Array, strength: number}|null, rate: number,
+ *   edges: number}}  `rate` is the share of the range's line segments that was looked at, `edges` their number.
  */
 export function collectObservations(gray, h, range, radius, learned = null) {
   const step = 0.5;
@@ -333,13 +373,23 @@ export function collectObservations(gray, h, range, radius, learned = null) {
       profile: highPass(profile, 10)
     });
   };
+  const cols = range.c1 - range.c0;
+  const rows = range.r1 - range.r0;
+  const rate = Math.min(1, MAX_EDGES / (((cols + 1) * rows) + ((rows + 1) * cols)));
+
+  // An additive (R2) sequence over columns and rows picks an even spread without a repeating pattern
+  const picked = (c, r) => {
+    if ( rate === 1 ) return true;
+    const v = (c * 0.7548776662466927) + (r * 0.5698402909980532);
+    return (v - Math.floor(v)) < rate;
+  };
   for ( let c = range.c0; c <= range.c1; c++ ) {
-    for ( let r = range.r0; r < range.r1; r++ ) measure(c, r, 0, 1);
+    for ( let r = range.r0; r < range.r1; r++ ) if ( picked(c, r) ) measure(c, r, 0, 1);
   }
   for ( let r = range.r0; r <= range.r1; r++ ) {
-    for ( let c = range.c0; c < range.c1; c++ ) measure(c, r, 1, 0);
+    for ( let c = range.c0; c < range.c1; c++ ) if ( picked(c, r) ) measure(c, r, 1, 0);
   }
-  const none = { observations: [], learned };
+  const none = { observations: [], learned, rate, edges: edges.length };
   if ( edges.length < 8 ) return none;
 
   let template = learned?.template ?? null;
@@ -388,7 +438,7 @@ export function collectObservations(gray, h, range, radius, learned = null) {
     const d = (match.index + centre - middle) * step;
     observations.push({ c: e.c, r: e.r, nx: e.nx, ny: e.ny, qx: e.mx + (e.nx * d), qy: e.my + (e.ny * d) });
   }
-  return { observations, learned: { template, strength } };
+  return { observations, learned: { template, strength }, rate, edges: edges.length };
 }
 
 /**
@@ -398,14 +448,12 @@ export function collectObservations(gray, h, range, radius, learned = null) {
  * @returns {number[]}
  */
 function highPass(values, radius) {
+  const sums = new Float64Array(values.length + 1);
+  for ( let i = 0; i < values.length; i++ ) sums[i + 1] = sums[i] + values[i];
   return values.map((v, i) => {
-    let sum = 0;
-    let n = 0;
-    for ( let k = Math.max(0, i - radius); k <= Math.min(values.length - 1, i + radius); k++ ) {
-      sum += values[k];
-      n++;
-    }
-    return v - (sum / n);
+    const from = Math.max(0, i - radius);
+    const to = Math.min(values.length, i + radius + 1);
+    return v - ((sums[to] - sums[from]) / (to - from));
   });
 }
 
@@ -422,16 +470,176 @@ function windowStrength(values, start, length) {
 }
 
 /* -------------------------------------------- */
+/*  Counting squares                            */
+/* -------------------------------------------- */
+
+/** Most squares per side that are looked for in a marked block. */
+const MAX_COUNT = 100;
+
+/** Smallest square, in analysis pixels, that is looked for. */
+const MIN_CELL = 8;
+
+/** How well evenly spaced lines have to explain the brightness across the block for a count to be trusted. */
+const MIN_COUNT_SCORE = 0.34;
+
+/** Largest difference between a square's sides for a count to be trusted. */
+const MAX_COUNT_STRETCH = 1.35;
+
+/**
+ * How line-like the block is at each position from its first to its last side. Each position is looked at in many
+ * short strips, and their middle value counts, so a wall or other art that covers less than half of them drops out.
+ * @param {GrayImage} gray
+ * @param {number[]} unit      Maps the unit square to the block
+ * @param {boolean} columns    Look for lines between columns, otherwise between rows
+ * @param {number} length      Length of the block in this direction, in pixels
+ * @returns {Float64Array}     One value every half pixel, never negative
+ */
+function lineProfile(gray, unit, columns, length) {
+  const count = Math.round(length * 2) + 1;
+  const strips = 32;
+  const profiles = [];
+  for ( let s = 0; s < strips; s++ ) {
+    const values = new Array(count).fill(0);
+    for ( let k = 0; k < count; k++ ) {
+      const u = k / (count - 1);
+      for ( let i = 0; i < 6; i++ ) {
+        const v = 0.02 + (0.96 * ((s + ((i + 0.5) / 6)) / strips));
+        const p = columns ? project(unit, u, v) : project(unit, v, u);
+        const x = Math.max(1, Math.min(gray.width - 2, p.x));
+        const y = Math.max(1, Math.min(gray.height - 2, p.y));
+        values[k] += sample(gray, x, y) / 6;
+      }
+    }
+    profiles.push(highPass(values, 12));
+  }
+  const out = new Float64Array(count);
+  const column = new Float64Array(strips);
+  for ( let k = 0; k < count; k++ ) {
+    for ( let s = 0; s < strips; s++ ) column[s] = profiles[s][k];
+    column.sort();
+    let sum = 0;
+    for ( let s = strips / 4; s < strips * 3 / 4; s++ ) sum += column[s];
+    out[k] = Math.abs(sum / (strips / 2));
+  }
+  return out;
+}
+
+/**
+ * The number of evenly spaced squares that explains a line profile best. The score is the correlation between the
+ * profile and a comb of lines: a count that is too low leaves lines unexplained, one that is too high expects lines
+ * where there are none.
+ * @param {Float64Array} profile
+ * @param {number} length   Length in pixels
+ * @returns {{count: number, score: number}|null}
+ */
+function countCells(profile, length) {
+  const size = profile.length;
+
+  // One very strong line must not outweigh all others
+  const sorted = Float64Array.from(profile).sort();
+  const cap = sorted[Math.floor(size * 0.97)];
+  const values = profile.map(v => Math.min(v, cap));
+  const mean = values.reduce((s, v) => s + v, 0) / size;
+  const deviation = Math.sqrt(values.reduce((s, v) => s + ((v - mean) ** 2), 0) / size);
+  if ( !(deviation > 0.05) ) return null;
+
+  // The line itself is the brightest of a few samples, since its width isn't known
+  const wide = 5;
+  const near = new Float64Array(size);
+  for ( let k = 0; k < size; k++ ) {
+    let sum = 0;
+    let n = 0;
+    for ( let i = Math.max(0, k - 2); i <= Math.min(size - 1, k + 2); i++ ) {
+      sum += values[i];
+      n++;
+    }
+    near[k] = sum / n;
+  }
+  const limit = Math.min(MAX_COUNT, Math.floor(length / MIN_CELL));
+  let best = null;
+  for ( let n = 1; n <= limit; n++ ) {
+    const share = (wide * n) / size;
+    const slack = Math.min(5, Math.floor(size / n / 6));
+    for ( let a = -slack; a <= slack; a++ ) {
+      for ( let b = -slack; b <= slack; b++ ) {
+        let sum = 0;
+        for ( let i = 0; i <= n; i++ ) {
+          const k = Math.round(a + ((i / n) * (size - 1 + b - a)));
+          sum += near[Math.max(0, Math.min(size - 1, k))];
+        }
+        const score = ((sum / (n + 1)) - mean) / deviation * Math.sqrt(share / (1 - share));
+        if ( !best || (score > best.score) ) best = { count: n, score };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Count the squares between four corners.
+ * @param {GrayImage} gray
+ * @param {{x: number, y: number}[]} corners  Top-left, top-right, bottom-right, bottom-left
+ * @returns {{cols: number, rows: number, score: number}|null}  Null when the lines don't give a clear answer
+ */
+export function detectCount(gray, corners) {
+  const unit = homographyFromCorners(corners, 1, 1);
+  if ( !unit ) return null;
+  const [a, b, c, d] = corners;
+  const width = (Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(c.x - d.x, c.y - d.y)) / 2;
+  const height = (Math.hypot(d.x - a.x, d.y - a.y) + Math.hypot(c.x - b.x, c.y - b.y)) / 2;
+  if ( Math.min(width, height) < MIN_CELL ) return null;
+  const cols = countCells(lineProfile(gray, unit, true, width), width);
+  const rows = countCells(lineProfile(gray, unit, false, height), height);
+  if ( !cols || !rows ) return null;
+  const score = Math.min(cols.score, rows.score);
+  const stretch = (width / cols.count) / (height / rows.count);
+  if ( (score < MIN_COUNT_SCORE) || (Math.max(stretch, 1 / stretch) > MAX_COUNT_STRETCH) ) return null;
+  return { cols: cols.count, rows: rows.count, score };
+}
+
+/* -------------------------------------------- */
 /*  Fitting                                     */
 /* -------------------------------------------- */
+
+/** The values of a homography that each grid model may change. */
+const FREE = { scale: [0, 2, 4, 5], affine: [0, 1, 2, 3, 4, 5], projective: [0, 1, 2, 3, 4, 5, 6, 7] };
+
+/** Share of the best model's lines that a simpler model has to explain to be preferred. */
+const SIMPLER_SHARE = 0.9;
+
+/**
+ * Fit the simplest grid that explains the lines. A few badly measured lines can bend a perspective grid by several
+ * squares on the far side of the map, while a simpler one can't follow them.
+ * @param {Observation[]} obs
+ * @param {{scale: number[], affine: number[], projective: number[]}} starts
+ * @param {number} tolerance   How far a line may be off, in pixels
+ * @returns {{h: number[], inliers: Observation[], rms: number, model: string, starts: object}}
+ */
+function fitSimplest(obs, starts, tolerance) {
+  const fits = Object.keys(FREE).map(model => {
+    const { h } = fitProjective(obs, starts[model], FREE[model]);
+    const residual = o => {
+      const q = project(h, o.c, o.r);
+      return (o.nx * (q.x - o.qx)) + (o.ny * (q.y - o.qy));
+    };
+    const inliers = obs.filter(o => Math.abs(residual(o)) <= tolerance);
+    const rms = Math.sqrt(inliers.reduce((sum, o) => sum + (residual(o) ** 2), 0) / Math.max(1, inliers.length));
+    return { model, h, inliers, rms };
+  });
+  const most = Math.max(...fits.map(f => f.inliers.length));
+  const best = fits.find(f => f.inliers.length >= (most * SIMPLER_SHARE));
+  return { ...best, starts: Object.fromEntries(fits.map(f => [f.model, f.h])) };
+}
 
 /**
  * Robust projective fit to line observations (Levenberg-Marquardt with Tukey weights).
  * @param {Observation[]} obs
  * @param {number[]} start
+ * @param {number[]} [free]   Which of the eight values may change. The others keep their value from `start`.
  * @returns {{h: number[], inliers: Observation[], rms: number}}
  */
-export function fitProjective(obs, start) {
+export function fitProjective(obs, start, free = FREE.projective) {
+  const size = free.length;
   let p = start.slice(0, 8);
   const residual = (v, o) => {
     const q = project([...v, 1], o.c, o.r);
@@ -443,8 +651,8 @@ export function fitProjective(obs, start) {
     const errors = obs.map(o => residual(p, o));
     scale = Math.max(0.2, 1.4826 * median(errors.map(Math.abs)));
     const cutoff = 4.685 * scale;
-    const JTJ = Array.from({ length: 8 }, () => new Array(8).fill(0));
-    const JTe = new Array(8).fill(0);
+    const JTJ = Array.from({ length: size }, () => new Array(size).fill(0));
+    const JTe = new Array(size).fill(0);
     let cost = 0;
     obs.forEach((o, n) => {
       const e = errors[n];
@@ -464,9 +672,10 @@ export function fitProjective(obs, start) {
         -(o.c * ((o.nx * x) + (o.ny * y))) / w,
         -(o.r * ((o.nx * x) + (o.ny * y))) / w
       ];
-      for ( let i = 0; i < 8; i++ ) {
-        JTe[i] += weight * J[i] * e;
-        for ( let j = 0; j < 8; j++ ) JTJ[i][j] += weight * J[i] * J[j];
+      for ( let i = 0; i < size; i++ ) {
+        const Ji = J[free[i]];
+        JTe[i] += weight * Ji * e;
+        for ( let j = 0; j < size; j++ ) JTJ[i][j] += weight * Ji * J[free[j]];
       }
     });
 
@@ -475,7 +684,8 @@ export function fitProjective(obs, start) {
     const A = JTJ.map((row, i) => row.map((v, j) => (v / (D[i] * D[j])) + (i === j ? lambda : 0)));
     const step = solveLinear(A, JTe.map((v, i) => -v / D[i]));
     if ( !step ) break;
-    const next = p.map((v, i) => v + (step[i] / D[i]));
+    const next = [...p];
+    free.forEach((index, i) => next[index] += step[i] / D[i]);
     const nextCost = obs.reduce((sum, o) => sum + Math.min(residual(next, o) ** 2, cutoff * cutoff), 0);
     if ( nextCost <= cost ) {
       const moved = step.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -497,18 +707,74 @@ export function fitProjective(obs, start) {
  * @param {number[]} h
  * @param {number} width
  * @param {number} height
- * @returns {{c0: number, c1: number, r0: number, r1: number}}
+ * @returns {{c0: number, c1: number, r0: number, r1: number}|null}  Null when the grid can't cover the image: its
+ *   horizon crosses the image, or it would have an absurd number of cells.
  */
 export function gridBounds(h, width, height) {
   const inverse = invert(h);
-  const points = [[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) => project(inverse, x, y));
+  const depth = p => (inverse[6] * p.x) + (inverse[7] * p.y) + inverse[8];
+  const corners = [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }];
+
+  // The whole image has to be on the same side of the horizon as the marked block
+  const block = depth(project(h, 0, 0));
+  if ( !corners.every(p => (depth(p) / block) > 0) ) return null;
+
+  const points = corners.map(p => project(inverse, p.x, p.y));
   const eps = 1e-2;
-  return {
+  const bounds = {
     c0: Math.floor(Math.min(...points.map(p => p.x)) + eps),
     c1: Math.ceil(Math.max(...points.map(p => p.x)) - eps),
     r0: Math.floor(Math.min(...points.map(p => p.y)) + eps),
     r1: Math.ceil(Math.max(...points.map(p => p.y)) - eps)
   };
+  const usable = n => (n >= 1) && (n <= MAX_LINES);
+  return usable(bounds.c1 - bounds.c0) && usable(bounds.r1 - bounds.r0) ? bounds : null;
+}
+
+/**
+ * The visible part of a grid line, in image pixels. With strong perspective, a line can run past the horizon outside
+ * the image, where its points would land on the wrong side.
+ * @param {number[]} h
+ * @param {number} c0
+ * @param {number} r0
+ * @param {number} c1
+ * @param {number} r1
+ * @returns {[{x: number, y: number}, {x: number, y: number}]|null}
+ */
+export function gridLine(h, c0, r0, c1, r1) {
+  const near = 1e-3;
+  const w0 = (h[6] * c0) + (h[7] * r0) + h[8];
+  const w1 = (h[6] * c1) + (h[7] * r1) + h[8];
+  if ( (w0 < near) && (w1 < near) ) return null;
+  const cut = (near - w0) / (w1 - w0);
+  const at = t => project(h, c0 + ((c1 - c0) * t), r0 + ((r1 - r0) * t));
+  return [at(w0 < near ? cut : 0), at(w1 < near ? cut : 1)];
+}
+
+/**
+ * How clearly the lines of the marked block follow a grid. The lines are searched in a much wider band than they may
+ * be off, so on a map without a grid only a known share of them lands on the grid by chance.
+ * @param {GrayImage} gray
+ * @param {number[]} h
+ * @param {number} cols
+ * @param {number} rows
+ * @param {number} cell        Size of a square in pixels
+ * @param {number} tolerance   How far a line may be off, in pixels
+ * @param {{template: Float64Array, strength: number}} learned
+ * @returns {{share: number, excess: number}}  Share of all line segments that agree, and how many standard deviations
+ *   that is above chance
+ */
+function gridEvidence(gray, h, cols, rows, cell, tolerance, learned) {
+  const radius = Math.min(12, Math.max(4, cell * 0.3));
+  const { observations, edges } = collectObservations(gray, h, { c0: 0, c1: cols, r0: 0, r1: rows }, radius, learned);
+  const hits = observations.filter(o => {
+    const q = project(h, o.c, o.r);
+    return Math.abs((o.nx * (q.x - o.qx)) + (o.ny * (q.y - o.qy))) <= tolerance;
+  }).length;
+  const chance = Math.min(0.9, tolerance / radius);
+  const n = observations.length;
+  const excess = n ? (hits - (n * chance)) / Math.sqrt(n * chance * (1 - chance)) : 0;
+  return { share: edges ? hits / edges : 0, excess };
 }
 
 /**
@@ -518,7 +784,7 @@ export function gridBounds(h, width, height) {
  * @param {number[]} start
  * @param {number} cols
  * @param {number} rows
- * @returns {{h: number[], inliers: Observation[], rms: number, measured: number}|null}  Null if too few lines were found.
+ * @returns {{h: number[], inliers: Observation[], rms: number, model: string, measured: number}|null}  Null if too few lines were found.
  */
 export function refineGrid(gray, start, cols, rows) {
   const a = project(start, 0, 0);
@@ -526,28 +792,47 @@ export function refineGrid(gray, start, cols, rows) {
   const cell = Math.hypot(b.x - a.x, b.y - a.y) / Math.hypot(cols, rows);
   const range = { c0: 0, c1: cols, r0: 0, r1: rows };
 
+  const tolerance = Math.max(MAX_LINE_ERROR, cell * 0.02);
+  let starts = { ...linearModels(cornerObservations(start, cols, rows), start), projective: start };
+
   // Settle on the block, learning the line shape again each time as the fit sharpens
   let h = start;
   let learned = null;
   let result = null;
   let measured = 0;
+  let density = 1;
   for ( let pass = 0; pass < 5; pass++ ) {
     const radius = Math.min(10, Math.max(2.5, cell * [0.24, 0.16, 0.1, 0.08, 0.08].at(pass)));
     const collected = collectObservations(gray, h, range, radius);
     if ( !collected.learned || (collected.observations.length < 12) ) break;
-    const fit = fitProjective(collected.observations, h);
+    const fit = fitSimplest(collected.observations, starts, tolerance);
     if ( fit.inliers.length < 10 ) break;
     h = fit.h;
+    starts = fit.starts;
     learned = collected.learned;
     result = fit;
     measured = collected.observations.length;
+    density = collected.rate;
   }
-  if ( !result || (result.rms > MAX_FIT_RMS) ) return null;
+  if ( !result || (result.inliers.length < (measured * MIN_INLIER_SHARE)) ) return null;
 
-  // Grow outward with the learned shape
+  // Grow outward with the learned shape. Counts are compared per measured share, since large ranges are only sampled.
+  const enough = (fit, rate) => fit.inliers.length >= (result.inliers.length * 0.6 * (rate / density));
   const radius = Math.max(2.5, Math.min(6, cell * 0.08));
+  const improve = () => {
+    const { observations, rate } = collectObservations(gray, h, range, radius, learned);
+    if ( observations.length < 12 ) return;
+    const fit = fitSimplest(observations, starts, tolerance);
+    if ( !enough(fit, rate) ) return;
+    h = fit.h;
+    starts = fit.starts;
+    result = fit;
+    measured = observations.length;
+    density = rate;
+  };
   for ( let pass = 0; pass < 40; pass++ ) {
     const bounds = gridBounds(h, gray.width, gray.height);
+    if ( !bounds ) break;
     const grow = Math.max(2, Math.ceil(Math.max(range.c1 - range.c0, range.r1 - range.r0) / 4));
     const next = {
       c0: Math.max(bounds.c0, range.c0 - grow),
@@ -558,25 +843,15 @@ export function refineGrid(gray, start, cols, rows) {
     const covered = (next.c0 >= range.c0) && (next.c1 <= range.c1) && (next.r0 >= range.r0) && (next.r1 <= range.r1);
     if ( covered ) break;
     Object.assign(range, next);
-    const { observations } = collectObservations(gray, h, range, radius, learned);
-    if ( observations.length < 12 ) continue;
-    const fit = fitProjective(observations, h);
-    if ( (fit.inliers.length < result.inliers.length * 0.6) || (fit.rms > MAX_FIT_RMS) ) continue;
-    h = fit.h;
-    result = fit;
-    measured = observations.length;
+    improve();
   }
 
   // One last pass over everything with the final fit
-  const { observations } = collectObservations(gray, h, range, radius, learned);
-  if ( observations.length >= 12 ) {
-    const fit = fitProjective(observations, h);
-    if ( (fit.inliers.length >= result.inliers.length * 0.6) && (fit.rms <= MAX_FIT_RMS) ) {
-      result = fit;
-      measured = observations.length;
-    }
-  }
-  return { ...result, measured };
+  improve();
+  const { inliers, rms, model } = result;
+  const evidence = gridEvidence(gray, h, cols, rows, cell, tolerance, learned);
+  if ( (evidence.share < MIN_EVIDENCE.share) || (evidence.excess < MIN_EVIDENCE.excess) ) return null;
+  return { h: result.h, inliers, rms, model, measured };
 }
 
 /**
@@ -597,6 +872,21 @@ function fitLinear(obs, design) {
     }
   }
   return solveLinear(A, b);
+}
+
+/**
+ * The best straight and the best affine grid for observations.
+ * @param {Observation[]} obs
+ * @param {number[]} h   Used for a model that can't be fitted
+ * @returns {{scale: number[], affine: number[]}}
+ */
+function linearModels(obs, h) {
+  const s = fitLinear(obs, o => [o.nx * o.c, o.nx, o.ny * o.r, o.ny]);
+  const a = fitLinear(obs, o => [o.nx * o.c, o.nx * o.r, o.nx, o.ny * o.c, o.ny * o.r, o.ny]);
+  return {
+    scale: s ? [s[0], 0, s[1], 0, s[2], s[3], 0, 0, 1] : h,
+    affine: a ? [a[0], a[1], a[2], a[3], a[4], a[5], 0, 0, 1] : h
+  };
 }
 
 /**
@@ -630,10 +920,7 @@ export function classifyGrid(h, inliers, cols, rows) {
   const obs = refined ? inliers : cornerObservations(h, cols, rows);
   const tolerance = refined ? REFINED_TOLERANCE : CLICK_TOLERANCE;
 
-  const s = fitLinear(obs, o => [o.nx * o.c, o.nx, o.ny * o.r, o.ny]);
-  const a = fitLinear(obs, o => [o.nx * o.c, o.nx * o.r, o.nx, o.ny * o.c, o.ny * o.r, o.ny]);
-  const scale = s ? [s[0], 0, s[1], 0, s[2], s[3], 0, 0, 1] : h;
-  const affine = a ? [a[0], a[1], a[2], a[3], a[4], a[5], 0, 0, 1] : h;
+  const { scale, affine } = linearModels(obs, h);
 
   const cellWidth = Math.hypot(affine[0], affine[3]);
   const cellHeight = Math.hypot(affine[1], affine[4]);
@@ -699,11 +986,13 @@ export function sceneFit(scale, width, height, target) {
  * @param {number} width      Image width
  * @param {number} height     Image height
  * @param {number} target     Target grid size
- * @returns {{width: number, height: number, cols: number, rows: number, matrix: number[]}}  `matrix` maps output
- *   pixels to image pixels.
+ * @returns {{width: number, height: number, cols: number, rows: number, matrix: number[]}|null}  `matrix` maps output
+ *   pixels to image pixels. Null when the grid can't cover the image.
  */
 export function straightenFit(h, width, height, target) {
-  const { c0, c1, r0, r1 } = gridBounds(h, width, height);
+  const bounds = gridBounds(h, width, height);
+  if ( !bounds ) return null;
+  const { c0, c1, r0, r1 } = bounds;
   const cols = c1 - c0;
   const rows = r1 - r0;
   const toGrid = [1 / target, 0, c0, 0, 1 / target, r0, 0, 0, 1];

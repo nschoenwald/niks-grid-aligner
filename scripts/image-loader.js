@@ -15,6 +15,7 @@ import { ANALYSIS_MAX_SIDE } from "./constants.js";
  * @property {number} height
  * @property {boolean} isVideo
  * @property {boolean} readable   Whether pixels can be read back (detection and straightening need this)
+ * @property {function(): void} release   Free the map's memory when it's no longer shown
  */
 
 /**
@@ -63,23 +64,31 @@ export async function loadMap(src) {
   const isVideo = isVideoPath(src);
   const decode = isVideo ? decodeVideo : decodeImage;
   let element;
+  let url = null;
   let readable = true;
+  const revoke = () => {
+    if ( url ) URL.revokeObjectURL(url);
+    url = null;
+  };
   try {
-    const blob = await foundry.utils.fetchResource(src);
-    const url = URL.createObjectURL(blob);
-    try {
-      element = await decode(url);
-    } finally {
-      // A video keeps reading from its blob URL
-      if ( !isVideo ) URL.revokeObjectURL(url);
-    }
+    url = URL.createObjectURL(await foundry.utils.fetchResource(src));
+    element = await decode(url);
+    if ( !isVideo ) revoke(); // A video keeps reading from its blob URL
   } catch {
+    revoke();
     readable = false;
     element = await decode(src);
   }
+  const release = () => {
+    if ( isVideo ) {
+      element.removeAttribute("src");
+      element.load();
+    }
+    revoke();
+  };
   const width = element.naturalWidth || element.videoWidth;
   const height = element.naturalHeight || element.videoHeight;
-  return { element, width, height, isVideo, readable };
+  return { element, width, height, isVideo, readable, release };
 }
 
 /**

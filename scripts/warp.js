@@ -14,7 +14,6 @@ precision highp float;
 uniform sampler2D image;
 uniform mat3 map;
 uniform vec2 size;
-uniform bool sharp;
 in vec2 uv;
 out vec4 color;
 
@@ -47,12 +46,24 @@ vec4 catmullRom(vec2 st) {
 void main() {
   vec3 q = map * vec3(uv, 1.0);
   vec2 st = q.xy / q.z;
+  vec2 dx = dFdx(st);
+  vec2 dy = dFdy(st);
   if ( st.x < 0.0 || st.y < 0.0 || st.x > 1.0 || st.y > 1.0 ) {
     color = vec4(0.0);
     return;
   }
-  color = sharp ? catmullRom(st) : texture(image, st);
+
+  // Image pixels per output pixel. Perspective enlarges one side of a map and shrinks the other, so each pixel gets
+  // the filter it needs: the sharper one for enlarging, the mipmaps for shrinking.
+  float footprint = max(length(dx * size), length(dy * size));
+  float shrink = smoothstep(1.0, 1.25, footprint);
+  color = vec4(0.0);
+  if ( shrink < 1.0 ) color += catmullRom(st) * (1.0 - shrink);
+  if ( shrink > 0.0 ) color += textureGrad(image, st, dx, dy) * shrink;
 }`;
+
+/** Thrown when the browser can't make an image of the requested size. */
+export class OutputTooLargeError extends Error {}
 
 /**
  * The largest output side this browser can create.
@@ -90,6 +101,7 @@ function compile(gl, type, source) {
  * @param {number} height      Output height
  * @param {number} [quality]   WebP quality
  * @returns {Promise<Blob>}
+ * @throws {OutputTooLargeError}
  */
 export async function warpImage(source, sourceWidth, sourceHeight, matrix, width, height, quality = 0.92) {
   const canvas = document.createElement("canvas");
@@ -98,6 +110,10 @@ export async function warpImage(source, sourceWidth, sourceHeight, matrix, width
   const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
   if ( !gl ) throw new Error("WebGL2 is not available");
   try {
+    // A browser may quietly make a smaller buffer than asked for, which would cut off the map
+    if ( (gl.drawingBufferWidth !== width) || (gl.drawingBufferHeight !== height) ) {
+      throw new OutputTooLargeError(`Got ${gl.drawingBufferWidth} × ${gl.drawingBufferHeight} instead of ${width} × ${height}`);
+    }
     const program = gl.createProgram();
     gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX));
     gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
@@ -108,7 +124,6 @@ export async function warpImage(source, sourceWidth, sourceHeight, matrix, width
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -128,10 +143,6 @@ export async function warpImage(source, sourceWidth, sourceHeight, matrix, width
     gl.uniformMatrix3fv(gl.getUniformLocation(program, "map"), false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
     gl.uniform2f(gl.getUniformLocation(program, "size"), sourceWidth, sourceHeight);
     gl.uniform1i(gl.getUniformLocation(program, "image"), 0);
-
-    // Enlarging uses the sharper filter, shrinking uses the mipmaps
-    const scale = Math.sqrt(Math.abs((matrix[0] * matrix[4]) - (matrix[1] * matrix[3])));
-    gl.uniform1i(gl.getUniformLocation(program, "sharp"), scale <= 1 ? 1 : 0);
 
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);

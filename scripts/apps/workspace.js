@@ -1,9 +1,16 @@
-import { gridBounds, project } from "../solver.js";
+import { DEFAULT_PREVIEW } from "../constants.js";
+import { gridBounds, gridLine } from "../solver.js";
 
 const HANDLE_RADIUS = 7;
 const CLICK_DISTANCE = 4;
 const LOUPE_SIZE = 168;
 const LOUPE_ZOOM = 6;
+
+/** Longest side of the largest reduced copy kept for drawing, and the size below which no smaller copy is made. */
+const COPY_MAX_SIDE = 4096;
+const COPY_MIN_SIDE = 512;
+
+const MAX_UNDO = 100;
 
 /**
  * The map view: pan, zoom, corner handles, magnifier and live grid overlay. It knows nothing about Foundry.
@@ -25,11 +32,34 @@ export default class AlignerWorkspace {
   /** @type {number[]|null} Grid to draw */
   grid = null;
 
+  /** Look of the preview grid: a #rrggbb color, and an opacity from 0 to 1 */
+  gridStyle = { color: DEFAULT_PREVIEW.color, opacity: DEFAULT_PREVIEW.opacity / 100 };
+
   view = { zoom: 1, x: 0, y: 0 };
+
+  /** While true, corners can't be placed or moved. Panning and zooming still work. */
+  locked = false;
+
+  /** @type {{element: CanvasImageSource, scale: number}[]} The map and reduced copies of it, largest first */
+  #copies = [];
+
+  /** Everything but the magnifier, so moving the mouse doesn't draw the map again. */
+  #layer = document.createElement("canvas");
+
+  #layerDirty = true;
 
   #drag = null;
 
   #pointer = null;
+
+  /** @type {{x: number, y: number}|null} The corner that the arrow keys move */
+  #selected = null;
+
+  /** Whether the magnifier shows the selected corner, because it was just moved with the keyboard */
+  #nudging = false;
+
+  /** @type {{x: number, y: number}[][]} Corners before each change, for undo */
+  #history = [];
 
   #frame = null;
 
@@ -42,7 +72,8 @@ export default class AlignerWorkspace {
    * @param {object} callbacks
    * @param {function({x: number, y: number}, boolean): {x: number, y: number}} callbacks.snap  Snap a point (image
    *   pixels); the flag is true when the user holds Alt to place it exactly.
-   * @param {function(): void} callbacks.onCornersChanged  A corner was added or dropped.
+   * @param {function(boolean): void} callbacks.onCornersChanged  A corner was added, dropped or removed; the flag is
+   *   true while a corner is being moved with the keyboard, when more changes are likely to follow.
    */
   constructor(canvas, { snap, onCornersChanged }) {
     this.canvas = canvas;
@@ -56,11 +87,14 @@ export default class AlignerWorkspace {
       pointercancel: this.#onPointerUp.bind(this),
       pointerleave: this.#onPointerLeave.bind(this),
       wheel: this.#onWheel.bind(this),
+      keydown: this.#onKeyDown.bind(this),
+      blur: () => this.requestDraw(),
       contextmenu: event => event.preventDefault()
     };
     for ( const [name, fn] of Object.entries(this.#listeners) ) {
       canvas.addEventListener(name, fn, name === "wheel" ? { passive: false } : undefined);
     }
+    canvas.ownerDocument.addEventListener("pointerdown", this.#onOutsidePointerDown, { capture: true });
     this.#observer = new ResizeObserver(() => this.resize());
     this.#observer.observe(canvas.parentElement);
     this.resize();
@@ -70,19 +104,72 @@ export default class AlignerWorkspace {
 
   destroy() {
     this.#observer.disconnect();
+    this.canvas.ownerDocument.removeEventListener("pointerdown", this.#onOutsidePointerDown, { capture: true });
     for ( const [name, fn] of Object.entries(this.#listeners) ) this.canvas.removeEventListener(name, fn);
     if ( this.#frame ) cancelAnimationFrame(this.#frame);
     this.map = null;
+    this.#copies = [];
+    this.#layer.width = this.#layer.height = 0;
+  }
+
+  /**
+   * Take over the map, corners and view of another workspace whose canvas was replaced.
+   * @param {AlignerWorkspace} other
+   */
+  adopt(other) {
+    this.map = other.map;
+    this.corners = other.corners;
+    this.grid = other.grid;
+    this.gridStyle = other.gridStyle;
+    this.view = other.view;
+    this.locked = other.locked;
+    this.#copies = other.#copies;
+    this.#history = other.#history;
+    this.#selected = other.#selected;
+    this.requestDraw();
   }
 
   /* -------------------------------------------- */
 
   /**
-   * @param {{element: CanvasImageSource, width: number, height: number}} map
+   * Show another map, without any corners.
+   * @param {{element: CanvasImageSource, width: number, height: number}|null} map
    */
   setMap(map) {
     this.map = map;
+    this.corners = [];
+    this.grid = null;
+    this.#drag = null;
+    this.#selected = null;
+    this.#nudging = false;
+    this.#history = [];
+    this.#copies = [];
+    if ( !map ) {
+      this.requestDraw();
+      return;
+    }
+    this.#copies = [{ element: map.element, scale: 1 }];
+    this.#makeCopies();
     this.fit();
+  }
+
+  /** Halve the map step by step. Drawing a large image much smaller is slow, and has to happen on every redraw. */
+  #makeCopies() {
+    const side = Math.max(this.map.width, this.map.height);
+    let scale = Math.min(0.5, COPY_MAX_SIDE / side);
+    let source = this.map.element;
+    while ( (side * scale) >= COPY_MIN_SIDE ) {
+      const copy = document.createElement("canvas");
+      copy.width = Math.max(1, Math.round(this.map.width * scale));
+      copy.height = Math.max(1, Math.round(this.map.height * scale));
+      const ctx = copy.getContext("2d");
+      if ( !ctx ) break;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(source, 0, 0, copy.width, copy.height);
+      this.#copies.push({ element: copy, scale });
+      source = copy;
+      scale /= 2;
+    }
   }
 
   /** Fit the whole map in the view. */
@@ -108,7 +195,11 @@ export default class AlignerWorkspace {
     this.requestDraw();
   }
 
-  requestDraw() {
+  /**
+   * @param {boolean} [all=true]  False when only the magnifier moved
+   */
+  requestDraw(all = true) {
+    if ( all ) this.#layerDirty = true;
     if ( this.#frame ) return;
     this.#frame = requestAnimationFrame(() => {
       this.#frame = null;
@@ -154,17 +245,91 @@ export default class AlignerWorkspace {
   }
 
   /* -------------------------------------------- */
+  /*  Corners                                     */
+  /* -------------------------------------------- */
+
+  /** @returns {boolean} */
+  get canUndo() {
+    return !this.locked && (this.#history.length > 0);
+  }
+
+  /** Take back the last change to the corners. */
+  undo() {
+    if ( !this.canUndo ) return;
+    this.#selected = null;
+    this.#nudging = false;
+    this.#drag = null;
+    this.corners = this.#history.pop();
+    this.onCornersChanged(false);
+  }
+
+  /** Remove all corners. */
+  clear() {
+    if ( this.locked || !this.corners.length ) return;
+    this.#change([], null);
+  }
+
+  /**
+   * @param {{x: number, y: number}[]} corners
+   * @param {{x: number, y: number}|null} selected   One of the corners
+   * @param {object} [options]
+   * @param {boolean} [options.nudge=false]          Moved with the keyboard. A row of these is undone in one step.
+   */
+  #change(corners, selected, { nudge = false } = {}) {
+    if ( !nudge || !this.#nudging ) {
+      this.#history.push(this.corners);
+      if ( this.#history.length > MAX_UNDO ) this.#history.shift();
+    }
+    this.corners = corners;
+    this.#selected = selected;
+    this.#nudging = nudge;
+    this.onCornersChanged(nudge);
+  }
+
+  /* -------------------------------------------- */
   /*  Input                                       */
   /* -------------------------------------------- */
+
+  /** Clicking anywhere else gives the keyboard back to Foundry, even where the click itself doesn't move the focus. */
+  #onOutsidePointerDown = event => {
+    if ( event.target !== this.canvas ) this.canvas.blur();
+  };
+
+  #onKeyDown(event) {
+    const undo = (event.key.toLowerCase() === "z") && (event.ctrlKey || event.metaKey) && !event.shiftKey;
+    const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if ( !undo && !direction ) return;
+
+    // Foundry would pan the scene or undo something on it
+    event.preventDefault();
+    event.stopPropagation();
+    if ( this.locked || !this.map || this.#drag ) return;
+    if ( undo ) {
+      this.undo();
+      return;
+    }
+    const selected = this.#selected;
+    if ( !this.corners.includes(selected) ) return;
+    const step = event.shiftKey ? 10 : 1;
+    const moved = this.#clamp({ x: selected.x + (direction[0] * step), y: selected.y + (direction[1] * step) });
+    this.#change(this.corners.map(c => (c === selected ? moved : c)), moved, { nudge: true });
+    this.requestDraw();
+  }
 
   #onPointerDown(event) {
     if ( !this.map ) return;
     const point = this.#eventPoint(event);
+    this.canvas.focus({ preventScroll: true });
     this.canvas.setPointerCapture(event.pointerId);
-    const handle = event.button === 0 ? this.#handleAt(point) : -1;
+    const handle = (event.button === 0) && !this.locked ? this.#handleAt(point) : -1;
     this.#drag = handle >= 0
-      ? { type: "handle", index: handle, moved: false }
+      ? { type: "handle", index: handle, corners: this.corners, moved: false }
       : { type: "pan", start: point, viewX: this.view.x, viewY: this.view.y, button: event.button, moved: false };
+    if ( handle >= 0 ) {
+      this.#selected = this.corners[handle];
+      this.corners = [...this.corners]; // The drag changes this copy, so the old corners stay for undo
+    }
+    this.#nudging = false;
     this.#pointer = point;
     this.requestDraw();
   }
@@ -173,6 +338,7 @@ export default class AlignerWorkspace {
     if ( !this.map ) return;
     const point = this.#eventPoint(event);
     this.#pointer = point;
+    if ( event.movementX || event.movementY || this.#drag ) this.#nudging = false;
     const drag = this.#drag;
     if ( drag?.type === "handle" ) {
       drag.moved = true;
@@ -188,7 +354,7 @@ export default class AlignerWorkspace {
       }
     }
     else this.canvas.style.cursor = this.#handleAt(point) >= 0 ? "grab" : "crosshair";
-    this.requestDraw();
+    this.requestDraw(!!drag);
   }
 
   #onPointerUp(event) {
@@ -196,17 +362,27 @@ export default class AlignerWorkspace {
     this.#drag = null;
     if ( !drag || !this.map ) return;
     if ( this.canvas.hasPointerCapture(event.pointerId) ) this.canvas.releasePointerCapture(event.pointerId);
-    if ( event.type === "pointercancel" ) return;
-    if ( drag.type === "handle" && drag.moved ) {
-      this.corners[drag.index] = this.#clamp(this.snap(this.corners[drag.index], event.altKey));
-      this.onCornersChanged();
+    if ( event.type === "pointercancel" ) {
+      if ( drag.type === "handle" ) {
+        this.corners = drag.corners;
+        this.onCornersChanged(false);
+      }
+      this.requestDraw();
+      return;
     }
-    else if ( (drag.type === "pan") && !drag.moved && (drag.button === 0) && (this.corners.length < 4) ) {
+    if ( drag.type === "handle" ) {
+      const moved = this.#clamp(this.snap(this.corners[drag.index], event.altKey));
+      this.corners = drag.corners;
+      if ( drag.moved ) this.#change(drag.corners.map((c, i) => (i === drag.index ? moved : c)), moved);
+      else this.onCornersChanged(false); // The click may have interrupted a measurement
+    }
+    else if ( (drag.type === "pan") && !drag.moved && (drag.button === 0) && !this.locked
+      && (this.corners.length < 4) ) {
       const point = this.#eventPoint(event);
       const image = this.#toImage(point.x, point.y);
       if ( (image.x >= 0) && (image.y >= 0) && (image.x <= this.map.width) && (image.y <= this.map.height) ) {
-        this.corners.push(this.#clamp(this.snap(image, event.altKey)));
-        this.onCornersChanged();
+        const corner = this.#clamp(this.snap(image, event.altKey));
+        this.#change([...this.corners, corner], corner);
       }
     }
     this.requestDraw();
@@ -215,7 +391,7 @@ export default class AlignerWorkspace {
   #onPointerLeave() {
     if ( this.#drag ) return;
     this.#pointer = null;
-    this.requestDraw();
+    this.requestDraw(false);
   }
 
   #onWheel(event) {
@@ -235,42 +411,60 @@ export default class AlignerWorkspace {
   /* -------------------------------------------- */
 
   draw() {
-    const { ctx, canvas, map, view } = this;
-    const ratio = canvas.width / Math.max(1, canvas.clientWidth);
+    const { ctx, canvas, map } = this;
+    const layer = this.#layer;
+    if ( this.#layerDirty || (layer.width !== canvas.width) || (layer.height !== canvas.height) ) this.#drawLayer();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if ( !map ) return;
+    ctx.drawImage(layer, 0, 0);
+    const ratio = canvas.width / Math.max(1, canvas.clientWidth);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if ( (this.#pointer && (this.#drag?.type !== "pan")) || this.#nudging ) this.#drawLoupe();
+  }
+
+  /** Draw the map, grid and corners. */
+  #drawLayer() {
+    const { canvas, map, view } = this;
+    const layer = this.#layer;
+    if ( layer.width !== canvas.width ) layer.width = canvas.width;
+    if ( layer.height !== canvas.height ) layer.height = canvas.height;
+    this.#layerDirty = false;
+    const ctx = layer.getContext("2d");
+    const ratio = canvas.width / Math.max(1, canvas.clientWidth);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, layer.width, layer.height);
+    if ( !map ) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
+    // The smallest copy that still has a pixel for every screen pixel
+    const copy = this.#copies.findLast(c => c.scale >= (view.zoom * ratio)) ?? this.#copies[0];
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.zoom, view.zoom);
     ctx.imageSmoothingEnabled = view.zoom < 3;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(map.element, 0, 0, map.width, map.height);
+    ctx.drawImage(copy.element, 0, 0, map.width, map.height);
     ctx.restore();
 
     if ( this.grid ) this.#drawGrid(ctx, p => this.#toScreen(p));
-    this.#drawBlock();
-    this.#drawHandles();
-    if ( this.#pointer && (this.#drag?.type !== "pan") ) this.#drawLoupe();
+    this.#drawBlock(ctx);
+    this.#drawHandles(ctx);
   }
 
   #drawGrid(ctx, toScreen) {
-    const { c0, c1, r0, r1 } = gridBounds(this.grid, this.map.width, this.map.height);
+    const bounds = gridBounds(this.grid, this.map.width, this.map.height);
+    if ( !bounds ) return;
+    const { c0, c1, r0, r1 } = bounds;
+    const lines = [];
+    for ( let c = c0; c <= c1; c++ ) lines.push(gridLine(this.grid, c, r0, c, r1));
+    for ( let r = r0; r <= r1; r++ ) lines.push(gridLine(this.grid, c0, r, c1, r));
+    const segments = lines.filter(Boolean).map(([a, b]) => [toScreen(a), toScreen(b)]);
     const line = (color, width) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.beginPath();
-      for ( let c = c0; c <= c1; c++ ) {
-        const a = toScreen(project(this.grid, c, r0));
-        const b = toScreen(project(this.grid, c, r1));
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-      }
-      for ( let r = r0; r <= r1; r++ ) {
-        const a = toScreen(project(this.grid, c0, r));
-        const b = toScreen(project(this.grid, c1, r));
+      for ( const [a, b] of segments ) {
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
       }
@@ -282,14 +476,19 @@ export default class AlignerWorkspace {
     const br = toScreen({ x: this.map.width, y: this.map.height });
     ctx.rect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
     ctx.clip();
-    line("rgba(0, 0, 0, 0.55)", 2.5);
-    line("rgba(255, 64, 160, 0.95)", 1);
+    // An outline in the opposite brightness keeps every color visible on any map
+    const { color, opacity } = this.gridStyle;
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+    const dark = ((0.299 * r) + (0.587 * g) + (0.114 * b)) < 90;
+    ctx.globalAlpha = opacity * 0.58;
+    line(dark ? "#ffffff" : "#000000", 2.5);
+    ctx.globalAlpha = opacity;
+    line(color, 1);
     ctx.restore();
   }
 
-  #drawBlock() {
+  #drawBlock(ctx) {
     if ( this.corners.length < 2 ) return;
-    const { ctx } = this;
     const points = this.corners.map(c => this.#toScreen(c));
     ctx.save();
     ctx.strokeStyle = "#35e0ff";
@@ -302,8 +501,7 @@ export default class AlignerWorkspace {
     ctx.restore();
   }
 
-  #drawHandles() {
-    const { ctx } = this;
+  #drawHandles(ctx) {
     ctx.save();
     ctx.font = "600 10px sans-serif";
     ctx.textAlign = "center";
@@ -315,7 +513,8 @@ export default class AlignerWorkspace {
       ctx.fillStyle = "rgba(10, 20, 26, 0.8)";
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#35e0ff";
+      const selected = (corner === this.#selected) && (this.canvas.ownerDocument.activeElement === this.canvas);
+      ctx.strokeStyle = selected ? "#ffd24a" : "#35e0ff";
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
       ctx.fillText(String(i + 1), p.x, p.y + 0.5);
@@ -325,13 +524,15 @@ export default class AlignerWorkspace {
 
   #drawLoupe() {
     const { ctx, map, canvas } = this;
-    const focus = this.#drag?.type === "handle" ? this.corners[this.#drag.index]
-      : this.#toImage(this.#pointer.x, this.#pointer.y);
+    let focus = this.#drag?.type === "handle" ? this.corners[this.#drag.index] : null;
+    if ( !focus && this.#nudging ) focus = this.#selected;
+    focus ??= this.#toImage(this.#pointer.x, this.#pointer.y);
+    const spot = this.#nudging ? this.#toScreen(focus) : this.#pointer;
     if ( (focus.x < 0) || (focus.y < 0) || (focus.x > map.width) || (focus.y > map.height) ) return;
 
     const size = LOUPE_SIZE;
     const pad = 12;
-    const nearLeft = (this.#pointer.x < (size + (pad * 3))) && (this.#pointer.y < (size + (pad * 3)));
+    const nearLeft = (spot.x < (size + (pad * 3))) && (spot.y < (size + (pad * 3)));
     const x = nearLeft ? canvas.clientWidth - size - pad : pad;
     const y = pad;
     const scale = Math.max(LOUPE_ZOOM, this.view.zoom * 2);

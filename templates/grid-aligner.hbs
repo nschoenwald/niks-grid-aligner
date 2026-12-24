@@ -1,9 +1,12 @@
 <div class="nga-layout">
   <div class="nga-stage">
-    <canvas class="nga-canvas"></canvas>
+    <canvas class="nga-canvas" tabindex="0" role="application" aria-label="{{localize "NGA.App.MapView"}}"></canvas>
     <div class="nga-stage-tools">
       <button type="button" data-action="fitView" data-tooltip="NGA.App.FitView" aria-label="{{localize "NGA.App.FitView"}}">
         <i class="fa-solid fa-expand" inert></i>
+      </button>
+      <button type="button" data-action="undoCorner" data-tooltip="NGA.App.Undo" aria-label="{{localize "NGA.App.Undo"}}" disabled>
+        <i class="fa-solid fa-arrow-rotate-left" inert></i>
       </button>
     </div>
     <p class="nga-status" role="status"></p>
@@ -13,6 +16,21 @@
     <div class="nga-scroll">
       <fieldset>
         <legend>{{localize "NGA.App.Setup"}}</legend>
+        <div class="form-group" hidden>
+          <label for="{{rootId}}-level">{{localize "NGA.App.Level"}}</label>
+          <div class="form-fields">
+            <select id="{{rootId}}-level" name="level"></select>
+          </div>
+        </div>
+        <div class="form-group" hidden>
+          <label for="{{rootId}}-scope">{{localize "NGA.App.Scope"}}</label>
+          <div class="form-fields">
+            <select id="{{rootId}}-scope" name="scope">
+              {{selectOptions scopes selected=scope localize=true}}
+            </select>
+          </div>
+          <p class="hint">{{localize "NGA.App.ScopeHint"}}</p>
+        </div>
         <div class="form-group">
           <label for="{{rootId}}-target">{{localize "NGA.App.Target"}} <span class="units">(px)</span></label>
           <div class="form-fields">
@@ -45,17 +63,38 @@
           <dt>{{localize "NGA.Result.Kind"}}</dt><dd data-out="kind">–</dd>
           <dt>{{localize "NGA.Result.Accuracy"}}</dt><dd data-out="accuracy">–</dd>
           <dt>{{localize "NGA.Result.Method"}}</dt><dd data-out="method">–</dd>
-          <dt>{{localize "NGA.Result.Size"}}</dt><dd data-out="size">–</dd>
+          <dt data-out="sizeLabel">{{localize "NGA.Result.Size"}}</dt><dd data-out="size">–</dd>
           <dt>{{localize "NGA.Result.Squares"}}</dt><dd data-out="squares">–</dd>
-          <dt>{{localize "NGA.Result.Shift"}}</dt><dd data-out="shift">–</dd>
+          <dt data-out="shiftLabel">{{localize "NGA.Result.Shift"}}</dt><dd data-out="shift">–</dd>
         </dl>
         <p class="nga-blocked" role="alert" hidden></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>{{localize "NGA.App.Preview"}}</legend>
+        <div class="form-group">
+          <label for="{{rootId}}-color">{{localize "NGA.App.PreviewColor"}}</label>
+          <div class="form-fields">
+            <input id="{{rootId}}-color" type="color" name="previewColor" value="{{previewColor}}">
+            <button type="button" class="nga-reset" data-action="resetPreview" data-tooltip="NGA.App.PreviewReset" aria-label="{{localize "NGA.App.PreviewReset"}}">
+              <i class="fa-solid fa-arrow-rotate-left" inert></i>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="{{rootId}}-opacity">{{localize "NGA.App.PreviewOpacity"}}</label>
+          <div class="form-fields">
+            <input id="{{rootId}}-opacity" type="range" name="previewOpacity" value="{{previewOpacity}}" min="{{minOpacity}}" max="100" step="5">
+            <span class="nga-opacity" data-out="opacity"></span>
+          </div>
+        </div>
       </fieldset>
 
       <ul class="nga-help">
         <li>{{localize "NGA.Help.Click"}}</li>
         <li>{{localize "NGA.Help.Drag"}}</li>
         <li>{{localize "NGA.Help.Alt"}}</li>
+        <li>{{localize "NGA.Help.Keys"}}</li>
         <li>{{localize "NGA.Help.Pan"}}</li>
       </ul>
     </div>
@@ -64,7 +103,7 @@
       <button type="button" data-action="clearCorners" disabled><i class="fa-solid fa-eraser" inert></i> {{localize "NGA.App.Clear"}}</button>
       <button type="button" data-action="refine" disabled><i class="fa-solid fa-crosshairs" inert></i> {{localize "NGA.App.Refine"}}</button>
       <button type="button" data-action="revertFit" disabled><i class="fa-solid fa-rotate-left" inert></i> {{localize "NGA.App.Revert"}}</button>
-      <button type="button" class="nga-apply" data-action="applyFit" disabled><i class="fa-solid fa-check" inert></i> {{localize "NGA.App.Apply"}}</button>
+      <button type="button" class="nga-apply" data-action="applyFit" disabled><i class="fa-solid fa-check" inert></i> <span data-out="applyLabel">{{localize "NGA.App.Apply"}}</span></button>
     </div>
   </aside>
 </div>

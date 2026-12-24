@@ -1,13 +1,15 @@
-import { DEFAULT_GRID_SIZE, DEFAULT_STORAGE_FOLDER, MODULE_ID } from "./constants.js";
+import { DEFAULT_GRID_SIZE, DEFAULT_PREVIEW, DEFAULT_STORAGE_FOLDER, MIN_PREVIEW_OPACITY, MODULE_ID } from "./constants.js";
 import GridAlignerApp from "./apps/grid-aligner.js";
 import * as solver from "./solver.js";
 
 /**
  * Open the Grid Aligner for a scene. An open window for the same scene is brought to the front.
  * @param {Scene} [scene]  Defaults to the scene on the canvas.
+ * @param {object} [options]
+ * @param {string} [options.level]  Id of the level to align. Defaults to the viewed one, or the first with an image.
  * @returns {GridAlignerApp|null}
  */
-function openAligner(scene = canvas.scene) {
+function openAligner(scene = canvas.scene, { level } = {}) {
   if ( !game.user.isGM ) return null;
   if ( !scene ) {
     ui.notifications.warn("NGA.Notify.NoScene", { localize: true });
@@ -17,9 +19,10 @@ function openAligner(scene = canvas.scene) {
     .find(app => (app instanceof GridAlignerApp) && (app.scene === scene));
   if ( open ) {
     open.bringToFront();
+    if ( level ) open.showLevel(level);
     return open;
   }
-  const app = new GridAlignerApp({ scene });
+  const app = new GridAlignerApp({ scene, level });
   app.render({ force: true });
   return app;
 }
@@ -57,6 +60,22 @@ Hooks.once("init", () => {
     type: String,
     filePicker: "folder",
     default: DEFAULT_STORAGE_FOLDER
+  });
+
+  // Chosen in the window itself, separately in each browser
+  game.settings.register(MODULE_ID, "previewColor", {
+    scope: "client",
+    config: false,
+    type: String,
+    default: DEFAULT_PREVIEW.color
+  });
+  game.settings.register(MODULE_ID, "previewOpacity", {
+    scope: "client",
+    config: false,
+    type: new foundry.data.fields.NumberField({
+      required: true, nullable: false, integer: true, min: MIN_PREVIEW_OPACITY, max: 100, initial: DEFAULT_PREVIEW.opacity
+    }),
+    default: DEFAULT_PREVIEW.opacity
   });
 
   Hooks.on("getSceneContextOptions", addContextOption);

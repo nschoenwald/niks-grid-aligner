@@ -9,18 +9,32 @@
       "Block": "Marked squares",
       "Columns": "Columns",
       "Rows": "Rows",
-      "BlockHint": "Columns × rows inside your four corners. A larger block is more accurate.",
+      "BlockHint": "Columns × rows inside your four corners, counted for you when the grid is clear. A larger block is more accurate.",
       "Mode": "Fix",
       "Result": "Result",
       "Clear": "Clear",
       "Refine": "Refine",
       "Revert": "Revert",
-      "Apply": "Apply to Scene"
+      "Apply": "Apply to Scene",
+      "MapView": "Map view",
+      "Undo": "Undo last corner change",
+      "Level": "Level",
+      "Scope": "Apply to",
+      "ScopeHint": "Whole scene changes the scene's size and grid. Only this level fits its image to the grid the scene already has.",
+      "ApplyLevel": "Apply to Level",
+      "Preview": "Preview Grid",
+      "PreviewColor": "Color",
+      "PreviewOpacity": "Opacity",
+      "PreviewReset": "Reset color and opacity"
     },
     "Mode": {
       "Auto": "Automatic",
       "Scene": "Scene settings only",
       "Straighten": "Straighten image"
+    },
+    "Scope": {
+      "Scene": "Whole scene",
+      "Level": "Only this level"
     },
     "Method": {
       "scene": "Scene settings",
@@ -41,13 +55,15 @@
       "Method": "Fix",
       "Size": "Scene size",
       "Squares": "Squares",
-      "Shift": "Grid offset"
+      "Shift": "Grid offset",
+      "ImageSize": "Image size",
+      "ImagePosition": "Image position"
     },
     "Status": {
       "Loading": "Loading map…",
       "Mark": "Click {count} more corner(s) of a block of squares.",
       "Refining": "Measuring grid lines…",
-      "Ready": "Check the pink grid against the map, then apply.",
+      "Ready": "Check the preview grid against the map, then apply.",
       "ClicksOnly": "Couldn't measure the grid lines. Using your clicks, so place them carefully.",
       "BadCorners": "These corners don't form a usable block.",
       "NoImage": "This scene has no background image.",
@@ -56,22 +72,34 @@
       "Applying": "Updating scene…",
       "Straightening": "Straightening image…",
       "Downloaded": "The image couldn't be uploaded, so it was downloaded instead. The scene wasn't changed.",
-      "ApplyFailed": "The result could not be applied. See the console for details."
+      "ApplyFailed": "The result could not be applied. See the console for details.",
+      "Counted": "Found {cols} × {rows} squares. Check the preview grid against the map, then apply.",
+      "NotCounted": "Couldn't count the squares, so {cols} × {rows} is assumed. Enter the right number, then check the preview grid.",
+      "CountDiffers": "You entered {cols} × {rows} squares, but the map looks like {foundCols} × {foundRows}. Check the preview grid carefully."
     },
     "Blocked": {
       "Unreadable": "Straightening needs pixel access, which this image's host blocks.",
       "Video": "Animated maps can't be straightened.",
       "NoWebGL": "Straightening needs WebGL2, which isn't available in this browser.",
-      "Content": "This scene has placed content. Straightening only works on empty scenes, because walls and tokens wouldn't follow the image.",
-      "Layers": "This scene has other level images, a foreground or a fog overlay that wouldn't match a straightened background.",
-      "TooLarge": "The image is too large for this browser. Choose a smaller target grid size."
+      "OldCopy": "This image was straightened with an older version of the module, so its placed content can't follow. Revert first, or remove the placed content.",
+      "Layers": "This level has a foreground or a fog overlay that wouldn't match a straightened background.",
+      "TooLarge": "The straightened image would be too large for this browser. Choose a smaller target grid size.",
+      "SourceTooLarge": "This map image is too large for this browser to straighten. Use a smaller version of the image.",
+      "Perspective": "This grid can't cover the whole map. Check the four corners and the number of marked squares.",
+      "Straightened": "This level shows a straightened copy and now has a foreground or a fog overlay, which wouldn't match the original image. Scene settings can only be fixed on the original.",
+      "Replaced": "The scene's background was replaced in the meantime, so nothing was changed."
     },
     "Confirm": {
-      "MoveTitle": "Move Placed Content?",
-      "MoveContent": "This scene has {count} placed object(s). Foundry will move and resize them with the scene. Continue?",
+      "ApplyTitle": "Apply Grid Alignment?",
+      "MoveContent": "This scene has {count} placed object(s). They will move with the map.",
+      "LevelContent": "{count} placed object(s) are only on this level. They will move with its image.",
+      "Skewed": "Tiles, simple drawings and text can't be skewed, so check them afterwards.",
+      "OtherLevels": "{count} other level(s) have a different image, which is only stretched with the scene. Check their grid afterwards, and align them with \"Only this level\" if needed.",
+      "Continue": "Continue?",
       "RevertTitle": "Revert Grid Alignment?",
       "RevertContent": "Restore the scene's size, grid, offset and background from before the alignment?",
-      "RevertContentWarning": "This scene was straightened and now has placed content. Walls and tokens won't line up with the original image after reverting. Revert anyway?"
+      "RevertLevel": "Restore this level's background and its position from before the alignment?",
+      "RevertContentWarning": "This scene has placed content that can't follow the background. Walls and tokens won't line up after reverting. Revert anyway?"
     },
     "Notify": {
       "Applied": "Grid aligned.",
@@ -83,7 +111,8 @@
       "Click": "Click four corners of a block of squares, in any order.",
       "Drag": "Drag a corner to adjust it.",
       "Alt": "Hold Alt to place a corner exactly, without snapping.",
-      "Pan": "Scroll to zoom. Drag the map to pan."
+      "Pan": "Scroll to zoom. Drag the map to pan.",
+      "Keys": "Arrow keys move the last corner by 1 px, with Shift by 10 px. Ctrl+Z undoes."
     },
     "Settings": {
       "DefaultGridSize": {
